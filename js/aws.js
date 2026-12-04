@@ -19,6 +19,17 @@ window.fcAuth = {
   email: async () => (await fetchUserAttributes()).email,
   // 의료진 여부는 브라우저에 저장된 값이 아니라 Cognito 로그인 토큰의 그룹으로 판단한다.
   // forceRefresh: 관리자가 그룹을 바꾼 뒤에도 최신 토큰으로 확인한다.
+  // 의료진 연결 코드: 로그인 토큰의 그룹 중 CARE_로 시작하는 것 (관리자가 등록).
+  careCodes: async () => {
+    try {
+      const { tokens } = await fetchAuthSession();
+      const groups = tokens?.accessToken?.payload?.['cognito:groups'];
+      return Array.isArray(groups) ? groups.filter((g) => /^CARE_/.test(g)) : [];
+    } catch (e) {
+      console.error(e);
+      return [];
+    }
+  },
   isDoctor: async () => {
     try {
       const { tokens } = await fetchAuthSession({ forceRefresh: true });
@@ -34,11 +45,13 @@ window.fcAuth = {
 // ---------- 운동 기록 저장 (DynamoDB) ----------
 const KEY = 'fitcore-demo-records-v1';
 let synced = new Map();
+// 환자가 동의한 공유 대상(의료진 연결 코드). 새 기록·수정 기록에 함께 저장된다.
+let shareGroups = [];
 
 const toApp = (m) => ({ id: m.id, date: m.recordedAt, exercise: m.exerciseId, sets: m.sets, reps: m.reps,
   before: m.painBefore, after: m.painAfter, symptoms: m.symptoms || [], memo: m.memo || '', durationMinutes: m.durationMinutes ?? null, symptomLocation: m.symptomLocation || '', triggerAction: m.triggerAction || '', stoppedEarly: m.stoppedEarly || false });
 const toCloud = (r) => ({ id: r.id, exerciseId: r.exercise, sets: r.sets, reps: r.reps,
-  painBefore: r.before, painAfter: r.after, symptoms: r.symptoms || [], memo: r.memo || '', durationMinutes: r.durationMinutes ?? null, symptomLocation: r.symptomLocation || '', triggerAction: r.triggerAction || '', stoppedEarly: r.stoppedEarly || false, recordedAt: r.date });
+  painBefore: r.before, painAfter: r.after, symptoms: r.symptoms || [], memo: r.memo || '', durationMinutes: r.durationMinutes ?? null, symptomLocation: r.symptomLocation || '', triggerAction: r.triggerAction || '', stoppedEarly: r.stoppedEarly || false, recordedAt: r.date, careGroups: shareGroups });
 const same = (a, b) => JSON.stringify(toCloud(a)) === JSON.stringify(toCloud(b));
 
 async function listAll() {
@@ -51,16 +64,21 @@ async function listAll() {
   } while (nextToken);
   return items;
 }
+// 의료진 계정은 공유받은 환자 기록도 목록에 함께 오므로, "내 기록"에는 본인 소유만 남긴다.
+// owner 값은 "<sub>::<username>" 형식이다.
+const isMine = (owner, userId) => typeof owner === 'string' && (owner === userId || owner.startsWith(userId + '::'));
 
 window.fcData = {
   async load() {
-    const items = (await listAll()).map(toApp).sort((a, b) => new Date(b.date) - new Date(a.date));
+    const { userId } = await getCurrentUser();
+    const items = (await listAll()).filter((m) => isMine(m.owner, userId)).map(toApp).sort((a, b) => new Date(b.date) - new Date(a.date));
     synced = new Map(items.map((r) => [r.id, { ...r }]));
     localStorage.setItem(KEY, JSON.stringify(items));
     return items;
   },
   clear() {
     synced = new Map();
+    shareGroups = [];
     localStorage.removeItem(KEY);
   },
   async sync(list) {
@@ -78,6 +96,14 @@ window.fcData = {
       console.error(failed);
       alert('일부 기록을 클라우드에 저장하지 못했어요. 인터넷 연결을 확인해 주세요.');
     }
+  },
+  setShareGroups(groups) { shareGroups = [...groups]; },
+  // 공유 동의·철회: 지금까지 저장된 내 기록 전체의 공유 대상을 바꾼다.
+  async reshareAll() {
+    const jobs = [...synced.values()].map((r) => client.models.ExerciseRecord.update({ id: r.id, careGroups: shareGroups }));
+    const results = await Promise.allSettled(jobs);
+    const failed = results.filter((x) => x.status === 'rejected' || x.value?.errors?.length);
+    if (failed.length) { console.error(failed); throw new Error('일부 기록의 공유 설정을 바꾸지 못했어요.'); }
   }
 };
 
@@ -103,12 +129,23 @@ async function listModel(model, options = {}) {
 const check = (res) => { if (res?.errors?.length) throw new Error(res.errors[0].message); return res?.data; };
 const cloudFail = (e) => { console.error(e); alert('클라우드에 저장하지 못했어요. 인터넷 연결을 확인해 주세요.'); };
 
+// 공유받은 실제 환자의 상태·이번 주 수행률을 기록으로 계산한다 (데모 환자는 고정값 사용).
+function cloudSummary(logs) {
+  const last = logs[0];
+  const status = !last ? '관찰' : (last.after > last.before || last.symptoms?.includes('tingling') || last.stoppedEarly) ? '주의' : last.symptoms?.includes('back') ? '관찰' : '양호';
+  const start = new Date(); start.setHours(0, 0, 0, 0); start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  const days = new Set(logs.filter((l) => new Date(l.date) >= start && l.stoppedEarly !== true).map((l) => new Date(l.date).toDateString()));
+  return { status, adherence: Math.min(100, Math.round((days.size / 3) * 100)) };
+}
+
 // 데모 환자 이름: 환자 계정으로 로그인하면 바뀌므로, 로그아웃할 때 원래대로 되돌린다.
 const DEMO_NAME = patient(DEMO_PATIENT_ID).name;
 
 window.fcCloud = {
   role: null,
   selfOwner: null,
+  profile: null,
+  careCodes: [],
   pidOwner: new Map(),
   timer: null,
 
@@ -120,22 +157,36 @@ window.fcCloud = {
   async initPatient(email) {
     this.reset();
     let profile = (await listModel('PatientProfile'))[0];
-    if (!profile) profile = check(await client.models.PatientProfile.create({ email, displayName: email.split('@')[0] }));
+    if (!profile) profile = check(await client.models.PatientProfile.create({ email, displayName: email.split('@')[0], careGroups: [] }));
     this.role = 'patient';
     this.selfOwner = profile.owner;
+    this.profile = profile;
+    window.fcData.setShareGroups((profile.careGroups || []).filter(Boolean));
     patient(DEMO_PATIENT_ID).name = profile.displayName || email.split('@')[0];
     await this.pull();
     this.startRefresh();
   },
 
+  // 환자: 담당 의료진의 연결 코드를 입력해 기록 공유에 동의 (또는 빈 배열로 철회)
+  sharedWith() { return (this.profile?.careGroups || []).filter(Boolean); },
+  async setSharing(groups) {
+    if (this.role !== 'patient' || !this.profile) throw new Error('환자 계정으로 로그인해야 해요.');
+    const updated = check(await client.models.PatientProfile.update({ id: this.profile.id, careGroups: groups, sharedAt: groups.length ? new Date().toISOString() : null }));
+    this.profile = updated || { ...this.profile, careGroups: groups };
+    window.fcData.setShareGroups(groups);
+    await window.fcData.reshareAll();
+  },
+
   async initDoctor() {
     this.reset();
     this.role = 'doctor';
+    this.careCodes = await window.fcAuth.careCodes();
+    // 서버 규칙상 이 의료진의 연결 코드로 공유에 동의한 환자만 목록에 온다.
     for (const pr of await listModel('PatientProfile')) {
       const pid = 'u:' + pr.id;
       this.pidOwner.set(pid, pr.owner);
       if (!PATIENTS.some((p) => p.id === pid)) {
-        PATIENTS.push({ id: pid, name: (pr.displayName || pr.email.split('@')[0]) + ' (실제 계정)', age: '-', sex: '-', no: '실제 계정', diagnosis: '실제 계정 환자', week: 1, weeks: 8, status: '양호', adherence: 0, logs: [], cloud: true });
+        PATIENTS.push({ id: pid, name: (pr.displayName || pr.email.split('@')[0]) + ' (실제 계정)', age: '-', sex: '-', no: '실제 계정', diagnosis: '기록 공유 동의 환자', week: 1, weeks: 8, status: '양호', adherence: 0, logs: [], cloud: true });
       }
     }
     await this.pull();
@@ -149,7 +200,27 @@ window.fcCloud = {
     if (this.role === 'patient') ownerToPid.set(this.selfOwner, DEMO_PATIENT_ID);
     else for (const [pid, owner] of this.pidOwner) ownerToPid.set(owner, pid);
 
-    const [rxItems, msgItems] = await Promise.all([listModel('Prescription'), listModel('Message')]);
+    const [rxItems, msgItems, recItems] = await Promise.all([
+      listModel('Prescription'), listModel('Message'),
+      this.role === 'doctor' ? listModel('ExerciseRecord') : Promise.resolve([]),
+    ]);
+
+    // 의료진: 공유받은 환자의 운동 기록을 환자 상세 화면(p.logs)에 넣는다.
+    if (this.role === 'doctor') {
+      const byPid = new Map();
+      for (const m of recItems) {
+        const pid = ownerToPid.get(m.owner);
+        if (!pid) continue;
+        if (!byPid.has(pid)) byPid.set(pid, []);
+        byPid.get(pid).push(toApp(m));
+      }
+      for (const pid of this.pidOwner.keys()) {
+        const p = PATIENTS.find((x) => x.id === pid);
+        if (!p) continue;
+        p.logs = (byPid.get(pid) || []).sort((a, b) => new Date(b.date) - new Date(a.date));
+        Object.assign(p, cloudSummary(p.logs));
+      }
+    }
 
     const allRx = clone(readLocal(RX_LOCAL, RX_DEFAULT));
     for (const pid of ownerToPid.values()) allRx[pid] = [];
@@ -185,7 +256,7 @@ window.fcCloud = {
     const old = await listModel('Prescription', { filter: { patientOwner: { eq: owner } } });
     for (const r of old) check(await client.models.Prescription.delete({ id: r.id }));
     for (const r of list) {
-      check(await client.models.Prescription.create({ patientOwner: owner, exerciseId: r.id, sets: r.sets, reps: r.reps, perWeek: r.perWeek, note: r.note || '', prescribedAt: r.date || new Date().toISOString() }));
+      check(await client.models.Prescription.create({ patientOwner: owner, careGroups: this.careCodes, exerciseId: r.id, sets: r.sets, reps: r.reps, perWeek: r.perWeek, note: r.note || '', prescribedAt: r.date || new Date().toISOString() }));
     }
   },
 
@@ -193,7 +264,8 @@ window.fcCloud = {
   sendMessage(pid, from, text, exId) {
     const owner = this.ownerOf(pid);
     if (!owner) return;
-    client.models.Message.create({ patientOwner: owner, sender: from, text: text || '', exerciseId: exId || null, sentAt: new Date().toISOString(), readByDoctor: from === 'doctor', readByPatient: from === 'patient' })
+    const careGroups = this.role === 'doctor' ? this.careCodes : this.sharedWith();
+    client.models.Message.create({ patientOwner: owner, careGroups, sender: from, text: text || '', exerciseId: exId || null, sentAt: new Date().toISOString(), readByDoctor: from === 'doctor', readByPatient: from === 'patient' })
       .then(check).catch(cloudFail);
   },
 
@@ -225,6 +297,8 @@ window.fcCloud = {
     clearInterval(this.timer);
     this.role = null;
     this.selfOwner = null;
+    this.profile = null;
+    this.careCodes = [];
     this.pidOwner = new Map();
     for (let i = PATIENTS.length - 1; i >= 0; i--) if (PATIENTS[i].cloud) PATIENTS.splice(i, 1);
     patient(DEMO_PATIENT_ID).name = DEMO_NAME;

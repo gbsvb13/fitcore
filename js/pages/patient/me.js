@@ -7,6 +7,7 @@ function me(){
  const nextTxt=next.toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'})+', 오전 10:30';
  return `<section class="card profile"><div class="avatar big">${esc(p.name[0])}</div><div class="grow"><h2 style="margin:0">${esc(p.name)}님</h2><p class="sub" style="margin:2px 0 6px">환자 번호 ${p.no}</p><span class="pill">재활 프로그램 ${p.week}주차</span></div></section>
  <section class="card"><p class="eyebrow">나의 담당 의료진</p><div class="flex between"><div class="flex"><div class="avatar">${DOCTOR_NAME[0]}</div><div><b>${DOCTOR_NAME} 의료진</b><p class="tiny muted" style="margin:0">${CLINIC_NAME}</p></div></div><button class="icon-btn mint" onclick="go('chat')" aria-label="메시지">${icon('message')}<span class="dot" id="pt-msg-dot" hidden></span></button></div><hr><div class="flex between tiny"><span class="muted">다음 상담일</span><b>${nextTxt}</b></div></section>
+ ${shareCard()}
  <section class="card menu">
   <button onclick="go('plan')">${icon('clipboard')}<span class="grow">나의 재활 계획</span>${icon('chevron','muted')}</button>
   <button onclick="go('discGuide')">${icon('book')}<span class="grow">허리디스크 운동 안내</span>${icon('chevron','muted')}</button>
@@ -15,6 +16,26 @@ function me(){
   <button onclick="resetDemo()">${icon('refresh')}<span class="grow">시연 기록 초기화</span>${icon('chevron','muted')}</button>
  </section>
  <button class="text-btn" onclick="logout()">${icon('logout')} 로그아웃</button>`;
+}
+// 기록 공유 동의: 실제 계정(AWS 로그인)에서만 표시. 시연 모드(demo.html)에는 fcCloud가 없다.
+let shareMsg='';
+function shareCard(){
+ const c=window.fcCloud;if(!c||c.role!=='patient')return '';
+ const now=c.sharedWith();
+ if(now.length)return `<section class="card"><p class="eyebrow">의료진과 기록 공유</p><p style="margin:0 0 6px"><b class="teal">공유 중</b> · 연결 코드 <b>${esc(now.join(', '))}</b></p><p class="tiny muted">이 코드의 담당 의료진만 내 운동 기록·통증 변화를 볼 수 있어요. 다른 의료진에게는 보이지 않아요.</p>${shareMsg?`<p class="tiny warn-txt">${esc(shareMsg)}</p>`:''}<button class="btn alt" onclick="stopSharing()">공유 중단하기</button></section>`;
+ return `<section class="card"><p class="eyebrow">의료진과 기록 공유</p><p class="tiny muted" style="margin:0 0 8px">담당 의료진에게 받은 연결 코드를 입력하면, 그 의료진만 내 운동 기록과 통증 변화를 볼 수 있어요. 언제든 중단할 수 있어요.</p><input id="care-code" class="search" placeholder="연결 코드 (예: CARE_DEMO)" autocomplete="off" style="width:100%;margin-bottom:8px"><label class="toggle-row" style="margin-bottom:8px"><span class="tiny">위 의료진에게 내 운동 기록·통증·증상·메모를 공유하는 데 동의합니다.</span><input type="checkbox" id="care-agree"></label>${shareMsg?`<p class="tiny warn-txt">${esc(shareMsg)}</p>`:''}<button class="btn" onclick="startSharing()">공유 시작하기</button></section>`;
+}
+async function startSharing(){
+ const code=($('#care-code')?.value||'').trim().toUpperCase();
+ if(!/^CARE_[A-Z0-9_]{1,40}$/.test(code)){shareMsg='연결 코드를 확인해 주세요. CARE_로 시작해요.';render();return}
+ if(!$('#care-agree')?.checked){shareMsg='공유에 동의해야 시작할 수 있어요.';render();return}
+ try{await fcCloud.setSharing([code]);shareMsg=''}catch(e){console.error(e);shareMsg='공유 설정을 저장하지 못했어요. 다시 시도해 주세요.'}
+ render();
+}
+async function stopSharing(){
+ if(!confirm('기록 공유를 중단할까요? 담당 의료진이 더 이상 내 기록을 볼 수 없어요.'))return;
+ try{await fcCloud.setSharing([]);shareMsg=''}catch(e){console.error(e);shareMsg='공유 중단을 저장하지 못했어요. 다시 시도해 주세요.'}
+ render();
 }
 function setNotify(k,v){const n=loadJSON(NOTIFY_KEY,{remind:true,doctor:true});n[k]=v;saveJSON(NOTIFY_KEY,n)}
 
