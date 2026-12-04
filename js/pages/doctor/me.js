@@ -12,6 +12,12 @@ function careCodeCard(){
  const c=window.fcCloud;if(!c||c.role!=='doctor')return '';
  if(!c.careCodes.length)return `<section class="card"><h2 style="margin:0 0 4px">환자 연결 코드</h2><p class="tiny warn-txt">이 계정에는 연결 코드가 없어 환자 기록을 볼 수 없어요. 관리자가 CARE_로 시작하는 그룹에 등록해야 해요.</p></section>`;
  const n=PATIENTS.filter(p=>p.cloud).length;
- return `<section class="card"><h2 style="margin:0 0 4px">환자 연결 코드</h2><p style="margin:4px 0"><b class="big-num teal" style="font-size:1.3rem">${esc(c.careCodes.join(', '))}</b></p><p class="tiny muted">환자에게 이 코드를 알려 주세요. 환자가 앱의 내 정보 → 의료진과 기록 공유에서 동의하면, 그 환자의 운동 기록이 환자 목록에 나타나요. 동의하지 않은 환자의 정보는 보이지 않아요.</p><p class="tiny">현재 공유 동의 환자: <b>${n}명</b></p></section>`;
+ return `<section class="card"><h2 style="margin:0 0 4px">환자 연결 코드</h2><div class="qr-box"><img id="care-qr" alt="연결 코드 QR" width="160" height="160"><div><b class="big-num teal" style="font-size:1.3rem">${esc(c.careCodes[0])}</b><p class="tiny muted" style="margin:4px 0 0">환자가 휴대폰 카메라로 QR을 찍으면 코드가 자동으로 입력돼요.</p></div></div><p class="tiny muted">QR을 찍을 수 없으면 코드를 직접 알려 주세요. 환자가 앱의 내 정보 → 의료진과 기록 공유에서 동의하면, 그 환자의 운동 기록이 환자 목록에 나타나요. 동의하지 않은 환자의 정보는 보이지 않아요.</p><p class="tiny">현재 공유 동의 환자: <b>${n}명</b></p></section>${(setTimeout(fillCareQR,0),'')}`;
+}
+// 연결 코드 QR: 이 사이트 주소 + ?care=코드
+function fillCareQR(){
+ const img=document.getElementById('care-qr'),c=window.fcCloud;if(!img||!c?.careCodes?.length||!window.fcQR)return;
+ const url=location.origin+location.pathname+'?care='+encodeURIComponent(c.careCodes[0]);
+ fcQR(url).then(src=>{img.src=src;img.title=url}).catch(console.error);
 }
 function setDocNotify(k,v){const n=loadJSON(DOC_NOTIFY_KEY,{pain:true,record:true,message:true});n[k]=v;saveJSON(DOC_NOTIFY_KEY,n)}

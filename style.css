@@ -424,3 +424,18 @@ body.has-head .main{padding-top:0}
 .safety-feedback{border:2px solid #e8a36b;background:#fff7ed}
 .safety-feedback>b{color:#813e1c;display:flex;align-items:center;gap:7px}
 .safety-feedback .recorded-symptoms{color:#813e1c;font-weight:750;background:#fff;padding:9px;border-radius:7px}
+
+/* 통증·중단 기록 강조 */
+.pain-card{border:1.5px solid #f2b8a5;background:#fff8f5}
+.pain-tag{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;color:#c4502a;background:#ffece5;border-radius:20px;padding:2px 9px;margin-bottom:6px}
+.pain-tag .ic{width:13px;height:13px}
+.pain-section{border:1.5px solid #f2b8a5;background:#fffaf8}
+.pain-section h2 .ic{width:16px;height:16px;vertical-align:-2px}
+.pain-row{border-left:3px solid #e4704a;padding-left:10px}
+.pain-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:12px 0 4px}
+.pain-summary div{background:#ffece5;border-radius:10px;padding:8px 10px}
+.pain-summary small{display:block;font-size:11px}
+.pain-summary b{color:#a8401f;font-size:13px}
+.qr-box{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;margin:8px 0}
+.qr-box img{border:1px solid var(--line);border-radius:10px;background:#fff;flex-shrink:0}
+.assign-card select{margin:0}

@@ -36,6 +36,8 @@
   </div>
 
   <!-- 순서 중요: 데이터 → 공통 기능 → 환자 화면 → 의료진 화면 → 시작 -->
+  <!-- 내 기록 화면 함수 history()가 브라우저 history를 가리므로 먼저 보관해 둔다 (QR 주소 정리에 사용) -->
+  <script>window.fcBrowserHistory = window.history;</script>
   <script src="js/data.js"></script>
   <script src="js/media.js"></script>
   <script src="js/core.js"></script>

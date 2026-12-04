@@ -1,4 +1,9 @@
 import { type ClientSchema, a, defineData } from '@aws-amplify/backend';
+import { assignPatient } from '../functions/assign-patient/resource';
+
+// 의료진이 정하는 배정 정보: 환자는 읽기만 가능, 담당 의료진도 읽기만 (변경은 assignPatient 함수로만).
+const doctorSet = () =>
+  a.string().authorization((allow) => [allow.owner().to(['read']), allow.groupsDefinedIn('careGroups').to(['read'])]);
 
 const schema = a.schema({
   ExerciseRecord: a
@@ -15,6 +20,8 @@ const schema = a.schema({
       symptomLocation: a.string(),
       triggerAction: a.string(),
       stoppedEarly: a.boolean(),
+      // 'pain' = 통증 증가·저림·운동 중단이 있었던 기록 (삭제하지 않고 별도 종류로 보존), 'normal' = 일반 기록
+      kind: a.string(),
       recordedAt: a.datetime().required(),
       // 환자가 기록 공유에 동의한 의료진 연결 코드(Cognito 그룹 이름). 비어 있으면 본인만 볼 수 있다.
       careGroups: a.string().array(),
@@ -34,6 +41,10 @@ const schema = a.schema({
       displayName: a.string(),
       careGroups: a.string().array(),
       sharedAt: a.datetime(),
+      severity: doctorSet(),
+      treatment: doctorSet(),
+      assignedAt: doctorSet(),
+      assignedBy: doctorSet(),
       owner: a.string().authorization((allow) => [
         allow.owner().to(['read', 'delete']),
         allow.groupsDefinedIn('careGroups').to(['read']),
@@ -74,7 +85,20 @@ const schema = a.schema({
       allow.groupsDefinedIn('careGroups'),
       allow.ownerDefinedIn('patientOwner').to(['create', 'read', 'update']),
     ]),
-});
+
+  // 담당 의료진 배정·변경 (중증도·필요한 처치 포함). 현재 담당 의료진인지 함수 안에서 확인한다.
+  assignPatient: a
+    .mutation()
+    .arguments({
+      profileId: a.id().required(),
+      careCode: a.string().required(),
+      severity: a.string(),
+      treatment: a.string(),
+    })
+    .returns(a.json())
+    .authorization((allow) => [allow.groups(['DOCTOR'])])
+    .handler(a.handler.function(assignPatient)),
+}).authorization((allow) => [allow.resource(assignPatient)]);
 
 export type Schema = ClientSchema<typeof schema>;
 

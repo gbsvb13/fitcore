@@ -21,15 +21,17 @@ function me(){
 let shareMsg='';
 function shareCard(){
  const c=window.fcCloud;if(!c||c.role!=='patient')return '';
- const now=c.sharedWith();
- if(now.length)return `<section class="card"><p class="eyebrow">의료진과 기록 공유</p><p style="margin:0 0 6px"><b class="teal">공유 중</b> · 연결 코드 <b>${esc(now.join(', '))}</b></p><p class="tiny muted">이 코드의 담당 의료진만 내 운동 기록·통증 변화를 볼 수 있어요. 다른 의료진에게는 보이지 않아요.</p>${shareMsg?`<p class="tiny warn-txt">${esc(shareMsg)}</p>`:''}<button class="btn alt" onclick="stopSharing()">공유 중단하기</button></section>`;
- return `<section class="card"><p class="eyebrow">의료진과 기록 공유</p><p class="tiny muted" style="margin:0 0 8px">담당 의료진에게 받은 연결 코드를 입력하면, 그 의료진만 내 운동 기록과 통증 변화를 볼 수 있어요. 언제든 중단할 수 있어요.</p><input id="care-code" class="search" placeholder="연결 코드 (예: CARE_DEMO)" autocomplete="off" style="width:100%;margin-bottom:8px"><label class="toggle-row" style="margin-bottom:8px"><span class="tiny">위 의료진에게 내 운동 기록·통증·증상·메모를 공유하는 데 동의합니다.</span><input type="checkbox" id="care-agree"></label>${shareMsg?`<p class="tiny warn-txt">${esc(shareMsg)}</p>`:''}<button class="btn" onclick="startSharing()">공유 시작하기</button></section>`;
+ const pending=(()=>{try{return sessionStorage.getItem('fitcore-pending-care')||''}catch{return ''}})();
+ const now=c.sharedWith(),pr=c.profile||{};
+ const assigned=pr.severity||pr.treatment?`<div class="notice" style="margin:6px 0">담당 의료진 배정 정보 · ${pr.severity?'중증도 <b>'+esc(pr.severity)+'</b>':''}${pr.treatment?' · 필요한 처치 <b>'+esc(pr.treatment)+'</b>':''}</div>`:'';
+ if(now.length)return `<section class="card"><p class="eyebrow">의료진과 기록 공유</p><p style="margin:0 0 6px"><b class="teal">공유 중</b> · 담당 의료진 코드 <b>${esc(now.join(', '))}</b></p>${assigned}<p class="tiny muted">담당 의료진은 증상의 중증도와 필요한 처치에 따라 다른 의료진으로 바꿀 수 있어요.</p><p class="tiny muted">이 코드의 담당 의료진만 내 운동 기록·통증 변화를 볼 수 있어요. 다른 의료진에게는 보이지 않아요.</p>${shareMsg?`<p class="tiny warn-txt">${esc(shareMsg)}</p>`:''}<button class="btn alt" onclick="stopSharing()">공유 중단하기</button></section>`;
+ return `<section class="card"><p class="eyebrow">의료진과 기록 공유</p><p class="tiny muted" style="margin:0 0 8px">담당 의료진에게 받은 연결 코드를 입력하면, 그 의료진만 내 운동 기록과 통증 변화를 볼 수 있어요. 언제든 중단할 수 있어요.</p>${pending?`<div class="soft tiny" style="margin:0 0 8px">QR로 받은 연결 코드가 입력되었어요. 동의 후 공유를 시작해 주세요.</div>`:''}<input id="care-code" class="search" placeholder="연결 코드 (예: CARE_DEMO)" autocomplete="off" style="width:100%;margin-bottom:8px" value="${esc(pending)}"><label class="toggle-row" style="margin-bottom:8px"><span class="tiny">위 의료진에게 내 운동 기록·통증·증상·메모를 공유하는 데 동의합니다.</span><input type="checkbox" id="care-agree"></label>${shareMsg?`<p class="tiny warn-txt">${esc(shareMsg)}</p>`:''}<button class="btn" onclick="startSharing()">공유 시작하기</button></section>`;
 }
 async function startSharing(){
  const code=($('#care-code')?.value||'').trim().toUpperCase();
  if(!/^CARE_[A-Z0-9_]{1,40}$/.test(code)){shareMsg='연결 코드를 확인해 주세요. CARE_로 시작해요.';render();return}
  if(!$('#care-agree')?.checked){shareMsg='공유에 동의해야 시작할 수 있어요.';render();return}
- try{await fcCloud.setSharing([code]);shareMsg=''}catch(e){console.error(e);shareMsg='공유 설정을 저장하지 못했어요. 다시 시도해 주세요.'}
+ try{await fcCloud.setSharing([code]);shareMsg='';try{sessionStorage.removeItem('fitcore-pending-care')}catch{}}catch(e){console.error(e);shareMsg='공유 설정을 저장하지 못했어요. 다시 시도해 주세요.'}
  render();
 }
 async function stopSharing(){

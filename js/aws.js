@@ -2,9 +2,21 @@ import { Amplify } from 'aws-amplify';
 import { signUp, confirmSignUp, resendSignUpCode, signIn, signOut, getCurrentUser, fetchUserAttributes, fetchAuthSession } from 'aws-amplify/auth';
 import { generateClient } from 'aws-amplify/data';
 import outputs from '../amplify_outputs.json';
+import QRCode from 'qrcode';
 
 Amplify.configure(outputs);
 const client = generateClient();
+
+// QR로 연결: 의료진 화면의 QR을 찍으면 ?care=CARE_xxx 주소로 열린다. 코드를 보관해 두었다가 환자 공유 카드에 채운다.
+try {
+  const qp = new URLSearchParams(location.search);
+  const care = (qp.get('care') || '').trim().toUpperCase();
+  if (/^CARE_[A-Z0-9_]{1,40}$/.test(care)) {
+    sessionStorage.setItem('fitcore-pending-care', care);
+  }
+  if (qp.has('care')) { qp.delete('care'); window.fcBrowserHistory?.replaceState(null, '', location.pathname + (qp.toString() ? '?' + qp : '') + location.hash); }
+} catch (e) { console.error(e); }
+window.fcQR = (text) => QRCode.toDataURL(text, { margin: 1, width: 240, color: { dark: '#0b3b37' } });
 
 // ---------- 로그인 (Cognito) ----------
 window.fcAuth = {
@@ -49,9 +61,9 @@ let synced = new Map();
 let shareGroups = [];
 
 const toApp = (m) => ({ id: m.id, date: m.recordedAt, exercise: m.exerciseId, sets: m.sets, reps: m.reps,
-  before: m.painBefore, after: m.painAfter, symptoms: m.symptoms || [], memo: m.memo || '', durationMinutes: m.durationMinutes ?? null, symptomLocation: m.symptomLocation || '', triggerAction: m.triggerAction || '', stoppedEarly: m.stoppedEarly || false });
+  before: m.painBefore, after: m.painAfter, symptoms: m.symptoms || [], memo: m.memo || '', durationMinutes: m.durationMinutes ?? null, symptomLocation: m.symptomLocation || '', triggerAction: m.triggerAction || '', stoppedEarly: m.stoppedEarly || false, kind: m.kind || undefined });
 const toCloud = (r) => ({ id: r.id, exerciseId: r.exercise, sets: r.sets, reps: r.reps,
-  painBefore: r.before, painAfter: r.after, symptoms: r.symptoms || [], memo: r.memo || '', durationMinutes: r.durationMinutes ?? null, symptomLocation: r.symptomLocation || '', triggerAction: r.triggerAction || '', stoppedEarly: r.stoppedEarly || false, recordedAt: r.date, careGroups: shareGroups });
+  painBefore: r.before, painAfter: r.after, symptoms: r.symptoms || [], memo: r.memo || '', durationMinutes: r.durationMinutes ?? null, symptomLocation: r.symptomLocation || '', triggerAction: r.triggerAction || '', stoppedEarly: r.stoppedEarly || false, kind: r.kind || (isPainRecord(r) ? 'pain' : 'normal'), recordedAt: r.date, careGroups: shareGroups });
 const same = (a, b) => JSON.stringify(toCloud(a)) === JSON.stringify(toCloud(b));
 
 async function listAll() {
@@ -177,6 +189,15 @@ window.fcCloud = {
     await window.fcData.reshareAll();
   },
 
+  // 의료진: 담당 의료진 배정·변경 (서버 함수가 현재 담당 의료진인지 확인)
+  async assign(pid, careCode, severity, treatment) {
+    const p = PATIENTS.find((x) => x.id === pid);
+    if (!p?.profileId) throw new Error('실제 계정 환자만 배정할 수 있어요.');
+    const res = await client.mutations.assignPatient({ profileId: p.profileId, careCode, severity: severity || null, treatment: treatment || null });
+    if (res.errors?.length) throw new Error(res.errors[0].message);
+    return typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+  },
+
   async initDoctor() {
     this.reset();
     this.role = 'doctor';
@@ -188,6 +209,9 @@ window.fcCloud = {
       if (!PATIENTS.some((p) => p.id === pid)) {
         PATIENTS.push({ id: pid, name: (pr.displayName || pr.email.split('@')[0]) + ' (실제 계정)', age: '-', sex: '-', no: '실제 계정', diagnosis: '기록 공유 동의 환자', week: 1, weeks: 8, status: '양호', adherence: 0, logs: [], cloud: true });
       }
+      const entry = PATIENTS.find((p) => p.id === pid);
+      Object.assign(entry, { profileId: pr.id, careGroups: (pr.careGroups || []).filter(Boolean), severity: pr.severity || '', treatment: pr.treatment || '', assignedAt: pr.assignedAt || '' });
+      if (pr.severity) entry.diagnosis = `중증도 ${pr.severity}${pr.treatment ? ' · ' + pr.treatment : ''}`;
     }
     await this.pull();
     this.startRefresh();
@@ -196,6 +220,10 @@ window.fcCloud = {
   // AWS → 브라우저 저장소
   async pull() {
     if (!this.role) return;
+    if (this.role === 'patient' && this.profile) {
+      const res = await client.models.PatientProfile.get({ id: this.profile.id });
+      if (res.data) { this.profile = res.data; window.fcData.setShareGroups((res.data.careGroups || []).filter(Boolean)); }
+    }
     const ownerToPid = new Map();
     if (this.role === 'patient') ownerToPid.set(this.selfOwner, DEMO_PATIENT_ID);
     else for (const [pid, owner] of this.pidOwner) ownerToPid.set(owner, pid);
@@ -327,6 +355,9 @@ getCurrentUser()
       if (localStorage.getItem('fitcore-role') === 'doctor') await window.fcCloud.initDoctor();
       else await window.fcCloud.initPatient(window.fcUserEmail);
     } catch (e) { console.error(e); }
+    // QR로 열었고 아직 공유 전이면 공유 카드가 있는 내 정보 화면으로 이동
+    const pendingCare = sessionStorage.getItem('fitcore-pending-care');
+    if (pendingCare && window.fcCloud.role === 'patient' && !document.body.classList.contains('auth') && typeof go === 'function') { go('me'); return; }
     if (typeof render === 'function' && !document.body.classList.contains('auth')) render();
   })
   .catch(() => {

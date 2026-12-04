@@ -68,6 +68,7 @@ function submitRecord(){
   const r=records(),old=editing?r.find(x=>x.id===editing):null;
   const obj={id:old?.id||String(Date.now()),date:old?.date||stamp(),updatedAt:stamp(),exercise:old?.exercise||selected,
     sets,reps,durationMinutes,before,after,symptoms,symptomLocation,triggerAction,stoppedEarly,memo:val('memo')};
+  obj.kind=isPainRecord(obj)?'pain':'normal';
   if(old)r.splice(r.indexOf(old),1,obj);else r.unshift(obj);
   try{saveRecords(r);lastId=obj.id;editing=null;go('success')}catch(e){$('#form-error').textContent='저장하지 못했습니다. 저장 공간을 확인하고 다시 시도해 주세요. 입력값은 유지됩니다.'}
 }

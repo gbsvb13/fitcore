@@ -24,6 +24,11 @@
         "CARE_DEMO": {
           "precedence": 1
         }
+      },
+      {
+        "CARE_DEMO2": {
+          "precedence": 2
+        }
       }
     ],
     "mfa_configuration": "NONE",
@@ -131,6 +136,13 @@
               "name": "stoppedEarly",
               "isArray": false,
               "type": "Boolean",
+              "isRequired": false,
+              "attributes": []
+            },
+            "kind": {
+              "name": "kind",
+              "isArray": false,
+              "type": "String",
               "isRequired": false,
               "attributes": []
             },
@@ -260,6 +272,34 @@
               "name": "sharedAt",
               "isArray": false,
               "type": "AWSDateTime",
+              "isRequired": false,
+              "attributes": []
+            },
+            "severity": {
+              "name": "severity",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
+            "treatment": {
+              "name": "treatment",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
+            "assignedAt": {
+              "name": "assignedAt",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
+            "assignedBy": {
+              "name": "assignedBy",
+              "isArray": false,
+              "type": "String",
               "isRequired": false,
               "attributes": []
             },
@@ -588,7 +628,41 @@
         }
       },
       "enums": {},
-      "nonModels": {}
+      "nonModels": {},
+      "mutations": {
+        "assignPatient": {
+          "name": "assignPatient",
+          "isArray": false,
+          "type": "AWSJSON",
+          "isRequired": false,
+          "arguments": {
+            "profileId": {
+              "name": "profileId",
+              "isArray": false,
+              "type": "ID",
+              "isRequired": true
+            },
+            "careCode": {
+              "name": "careCode",
+              "isArray": false,
+              "type": "String",
+              "isRequired": true
+            },
+            "severity": {
+              "name": "severity",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false
+            },
+            "treatment": {
+              "name": "treatment",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false
+            }
+          }
+        }
+      }
     }
   },
   "version": "1.5"
