@@ -19,6 +19,16 @@
         "DOCTOR": {
           "precedence": 0
         }
+      },
+      {
+        "CARE_DEMO": {
+          "precedence": 1
+        }
+      },
+      {
+        "CARE_DEMO2": {
+          "precedence": 2
+        }
       }
     ],
     "mfa_configuration": "NONE",
@@ -129,12 +139,27 @@
               "isRequired": false,
               "attributes": []
             },
+            "kind": {
+              "name": "kind",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
             "recordedAt": {
               "name": "recordedAt",
               "isArray": false,
               "type": "AWSDateTime",
               "isRequired": true,
               "attributes": []
+            },
+            "careGroups": {
+              "name": "careGroups",
+              "isArray": true,
+              "type": "String",
+              "isRequired": false,
+              "attributes": [],
+              "isArrayNullable": true
             },
             "owner": {
               "name": "owner",
@@ -190,6 +215,16 @@
                       "delete",
                       "read"
                     ]
+                  },
+                  {
+                    "groupClaim": "cognito:groups",
+                    "provider": "userPools",
+                    "allow": "groups",
+                    "operations": [
+                      "read"
+                    ],
+                    "groupsField": "careGroups",
+                    "groupField": "groups"
                   }
                 ]
               }
@@ -220,6 +255,49 @@
             },
             "displayName": {
               "name": "displayName",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
+            "careGroups": {
+              "name": "careGroups",
+              "isArray": true,
+              "type": "String",
+              "isRequired": false,
+              "attributes": [],
+              "isArrayNullable": true
+            },
+            "sharedAt": {
+              "name": "sharedAt",
+              "isArray": false,
+              "type": "AWSDateTime",
+              "isRequired": false,
+              "attributes": []
+            },
+            "severity": {
+              "name": "severity",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
+            "treatment": {
+              "name": "treatment",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
+            "assignedAt": {
+              "name": "assignedAt",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
+            "assignedBy": {
+              "name": "assignedBy",
               "isArray": false,
               "type": "String",
               "isRequired": false,
@@ -279,9 +357,8 @@
                     "operations": [
                       "read"
                     ],
-                    "groups": [
-                      "DOCTOR"
-                    ]
+                    "groupsField": "careGroups",
+                    "groupField": "groups"
                   }
                 ]
               }
@@ -309,6 +386,14 @@
               "type": "String",
               "isRequired": true,
               "attributes": []
+            },
+            "careGroups": {
+              "name": "careGroups",
+              "isArray": true,
+              "type": "String",
+              "isRequired": false,
+              "attributes": [],
+              "isArrayNullable": true
             },
             "exerciseId": {
               "name": "exerciseId",
@@ -384,9 +469,8 @@
                     "groupClaim": "cognito:groups",
                     "provider": "userPools",
                     "allow": "groups",
-                    "groups": [
-                      "DOCTOR"
-                    ],
+                    "groupsField": "careGroups",
+                    "groupField": "groups",
                     "operations": [
                       "create",
                       "update",
@@ -429,6 +513,14 @@
               "type": "String",
               "isRequired": true,
               "attributes": []
+            },
+            "careGroups": {
+              "name": "careGroups",
+              "isArray": true,
+              "type": "String",
+              "isRequired": false,
+              "attributes": [],
+              "isArrayNullable": true
             },
             "sender": {
               "name": "sender",
@@ -504,9 +596,8 @@
                     "groupClaim": "cognito:groups",
                     "provider": "userPools",
                     "allow": "groups",
-                    "groups": [
-                      "DOCTOR"
-                    ],
+                    "groupsField": "careGroups",
+                    "groupField": "groups",
                     "operations": [
                       "create",
                       "update",
@@ -537,7 +628,41 @@
         }
       },
       "enums": {},
-      "nonModels": {}
+      "nonModels": {},
+      "mutations": {
+        "assignPatient": {
+          "name": "assignPatient",
+          "isArray": false,
+          "type": "AWSJSON",
+          "isRequired": false,
+          "arguments": {
+            "profileId": {
+              "name": "profileId",
+              "isArray": false,
+              "type": "ID",
+              "isRequired": true
+            },
+            "careCode": {
+              "name": "careCode",
+              "isArray": false,
+              "type": "String",
+              "isRequired": true
+            },
+            "severity": {
+              "name": "severity",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false
+            },
+            "treatment": {
+              "name": "treatment",
+              "isArray": false,
+              "type": "String",
+              "isRequired": false
+            }
+          }
+        }
+      }
     }
   },
   "version": "1.5"

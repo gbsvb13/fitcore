@@ -102,7 +102,8 @@ async function enterApp(){
  try{localStorage.setItem(ROLE_KEY,authRole)}catch{}
  document.body.classList.remove('auth');
  document.body.classList.toggle('doctor-mode',authRole==='doctor');
- go(authRole==='doctor'?'doctor':'home');
+ let pendingCare='';try{pendingCare=sessionStorage.getItem('fitcore-pending-care')||''}catch{}
+ go(authRole==='doctor'?'doctor':(pendingCare&&window.fcCloud?.role==='patient'?'me':'home'));
 }
 
 function logout(){

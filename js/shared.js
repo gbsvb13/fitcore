@@ -44,6 +44,14 @@ const workoutSummary=r=>r?.exercise==='walking'&&Number.isInteger(r.durationMinu
 // 이전 버전 기록에는 stoppedEarly 속성이 없으므로 완료로 간주합니다.
 const isCompletedWorkout=r=>Boolean(r)&&r.stoppedEarly!==true;
 const detailSymptoms=r=>[r?.symptomLocation&&LOCATION_NAMES[r.symptomLocation],r?.triggerAction&&ACTION_NAMES[r.triggerAction],r?.stoppedEarly?'운동 중단':null].filter(Boolean).join(' · ');
+// 통증 기록: 통증 증가·다리 저림·운동 중단이 있었던 기록. 지우지 않고 별도 종류(kind:'pain')로 보존해
+// 어떤 운동에서, 어느 부위에, 어떤 동작 중 통증이 생겼는지 의료진이 원인을 살펴볼 수 있게 한다.
+const isPainRecord=r=>Boolean(r)&&(r.kind==='pain'||r.stoppedEarly===true||r.after>r.before||(r.symptoms||[]).includes('tingling'));
+const painReasons=r=>[r.after>r.before?`통증 ${r.before}→${r.after}`:null,(r.symptoms||[]).includes('tingling')?'다리 저림':null,r.stoppedEarly?'운동 중단':null].filter(Boolean).join(' · ');
+function painSummary(logs){
+ const pain=logs.filter(isPainRecord),top=key=>{const c={};pain.forEach(l=>{const k=key(l);if(k)c[k]=(c[k]||0)+1});const e=Object.entries(c).sort((a,b)=>b[1]-a[1])[0];return e?{name:e[0],n:e[1]}:null};
+ return {pain,count:pain.length,ex:top(l=>ex(l.exercise).name),loc:top(l=>l.symptomLocation&&LOCATION_NAMES[l.symptomLocation]),act:top(l=>l.triggerAction&&ACTION_NAMES[l.triggerAction])};
+}
 const loadJSON=(k,fallback)=>{try{const v=JSON.parse(localStorage.getItem(k)||'null');return v??fallback}catch{return fallback}};
 const saveJSON=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch{alert('브라우저 저장 공간에 저장하지 못했습니다.');return false}};
 
