@@ -19,6 +19,11 @@
         "DOCTOR": {
           "precedence": 0
         }
+      },
+      {
+        "CARE_DEMO": {
+          "precedence": 1
+        }
       }
     ],
     "mfa_configuration": "NONE",
@@ -136,6 +141,14 @@
               "isRequired": true,
               "attributes": []
             },
+            "careGroups": {
+              "name": "careGroups",
+              "isArray": true,
+              "type": "String",
+              "isRequired": false,
+              "attributes": [],
+              "isArrayNullable": true
+            },
             "owner": {
               "name": "owner",
               "isArray": false,
@@ -190,6 +203,16 @@
                       "delete",
                       "read"
                     ]
+                  },
+                  {
+                    "groupClaim": "cognito:groups",
+                    "provider": "userPools",
+                    "allow": "groups",
+                    "operations": [
+                      "read"
+                    ],
+                    "groupsField": "careGroups",
+                    "groupField": "groups"
                   }
                 ]
               }
@@ -222,6 +245,21 @@
               "name": "displayName",
               "isArray": false,
               "type": "String",
+              "isRequired": false,
+              "attributes": []
+            },
+            "careGroups": {
+              "name": "careGroups",
+              "isArray": true,
+              "type": "String",
+              "isRequired": false,
+              "attributes": [],
+              "isArrayNullable": true
+            },
+            "sharedAt": {
+              "name": "sharedAt",
+              "isArray": false,
+              "type": "AWSDateTime",
               "isRequired": false,
               "attributes": []
             },
@@ -279,9 +317,8 @@
                     "operations": [
                       "read"
                     ],
-                    "groups": [
-                      "DOCTOR"
-                    ]
+                    "groupsField": "careGroups",
+                    "groupField": "groups"
                   }
                 ]
               }
@@ -309,6 +346,14 @@
               "type": "String",
               "isRequired": true,
               "attributes": []
+            },
+            "careGroups": {
+              "name": "careGroups",
+              "isArray": true,
+              "type": "String",
+              "isRequired": false,
+              "attributes": [],
+              "isArrayNullable": true
             },
             "exerciseId": {
               "name": "exerciseId",
@@ -384,9 +429,8 @@
                     "groupClaim": "cognito:groups",
                     "provider": "userPools",
                     "allow": "groups",
-                    "groups": [
-                      "DOCTOR"
-                    ],
+                    "groupsField": "careGroups",
+                    "groupField": "groups",
                     "operations": [
                       "create",
                       "update",
@@ -429,6 +473,14 @@
               "type": "String",
               "isRequired": true,
               "attributes": []
+            },
+            "careGroups": {
+              "name": "careGroups",
+              "isArray": true,
+              "type": "String",
+              "isRequired": false,
+              "attributes": [],
+              "isArrayNullable": true
             },
             "sender": {
               "name": "sender",
@@ -504,9 +556,8 @@
                     "groupClaim": "cognito:groups",
                     "provider": "userPools",
                     "allow": "groups",
-                    "groups": [
-                      "DOCTOR"
-                    ],
+                    "groupsField": "careGroups",
+                    "groupField": "groups",
                     "operations": [
                       "create",
                       "update",
