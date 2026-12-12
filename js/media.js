@@ -113,20 +113,20 @@ const FLOW_ALIASES={
  heel:['heel slide','heel slides','supine heel slide'],
  cable_push:['triceps pushdown','cable triceps pushdown','tricep pushdown','cable pushdown'],
  cable_curl:['cable biceps curl','cable curl'],
- cable_row:['standing cable row','cable row'],
+ cable_row:['standing cable row','cable row','cable standing row (v-bar)'],
  smith_squat:['smith machine squat','smith squat'],
- smith_calf:['smith machine calf raise','smith calf raise'],
- leg_press:['leg press','sled leg press'],
- leg_press_calf:['calf press on leg press machine','leg press calf raise'],
- lat_wide:['wide grip lat pulldown','lat pulldown','wide-grip lat pulldown'],
- lat_neutral:['neutral grip lat pulldown','close grip lat pulldown'],
- row_seated:['seated machine row','seated row'],
- row_wide:['wide grip seated row','wide-grip seated row'],
- chest_press:['machine chest press','chest press'],
+ smith_calf:['smith machine calf raise','smith calf raise','smith standing leg calf raise'],
+ leg_press:['leg press','sled leg press','sled 45° leg press (side pov)'],
+ leg_press_calf:['calf press on leg press machine','leg press calf raise','sled calf press on leg press'],
+ lat_wide:['wide grip lat pulldown','lat pulldown','wide-grip lat pulldown','cable bar lateral pulldown'],
+ lat_neutral:['neutral grip lat pulldown','close grip lat pulldown','cable lateral pulldown with v-bar'],
+ row_neutral:['seated machine row','seated row','lever seated row'],
+ row_wide:['wide grip seated row','wide-grip seated row','cable seated wide-grip row'],
+ chest_press:['machine chest press','chest press','lever chest press'],
  chest_neutral:['neutral grip chest press'],
- legcurl_seated:['seated leg curl'],
- legcurl_lying:['lying leg curl'],
- leg_ext:['leg extension','leg extensions'],
+ legcurl_seated:['seated leg curl','lever seated leg curl'],
+ legcurl_lying:['lying leg curl','lever lying leg curl'],
+ leg_ext:['leg extension','leg extensions','lever leg extension'],
  leg_ext_single:['single leg extension','single-leg extension']
 };
 
@@ -172,6 +172,7 @@ function flowInitPlayback(id,rec,token){
  };
  elem.onerror=()=>{
   if(token!==flowToken||current!=='detail'||selected!==id)return;
+  console.warn('[Flow] 애니메이션 프레임을 불러오지 못함:',id,elem.src);
   playing=false;if(flowTimer)clearTimeout(flowTimer);
   setFlowMediaReady(id,false);flowStatus('');
  };
@@ -189,9 +190,9 @@ async function loadFlowAnimation(id){
   const rows=await fetchFlowCatalog();
   if(token!==flowToken||current!=='detail'||selected!==id)return;
   const rec=flowMatch(id,rows);
-  if(!rec)return flowStatus('');
+  if(!rec){console.warn('[Flow] 데이터셋에 맞는 애니메이션 없음:',id);return flowStatus('');}
   const name=esc(rec.name),sourceId=esc(rec.id);
   flowStatus(`<div class="card" id="flow-card" style="display:none"><b>동작 애니메이션 · Flow Exercise Dataset</b><p class="tiny muted">매칭: ${name} (ID ${sourceId}) · 운동별 자세 정확성 미검수</p><div class="flow-stage"><img id="flow-frame" alt="${name} 동작 예시 프레임"></div><div class="motion-controls"><button class="smallbtn" id="flow-play" type="button">일시정지</button><span id="flow-speeds">${[0.5,0.75,1].map(n=>`<button type="button" class="smallbtn" data-flow-rate="${n}" aria-pressed="${n===1}">${n}배</button>`).join('')}</span><a class="smallbtn" href="https://github.com/ozansozuozgit/flow-exercise-dataset" target="_blank" rel="noopener noreferrer">원본 및 사용 조건 ↗</a></div><p class="tiny">연속된 SVG 그림을 반복 표시합니다. 실제 동작 속도나 허리디스크 환자에게 적합한 자세를 의미하지 않습니다. 애니메이션의 출처 및 사용 조건은 원본 저장소에서 확인해 주세요.</p></div>`);
   flowInitPlayback(id,rec,token);
- }catch(err){if(token===flowToken)flowStatus('')}
+ }catch(err){console.warn('[Flow] 애니메이션 데이터를 불러오지 못함:',id,err);if(token===flowToken)flowStatus('')}
 }
